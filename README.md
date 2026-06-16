@@ -1,139 +1,103 @@
-# 🤖 AWS RDS AI Assistant
+<p align="center">
+  <img src="assets/banner.svg" alt="SQL Chatbot — Query your database in plain English" width="100%">
+</p>
 
-Optimized AI-powered database tool for AWS RDS. Generate dummy data, explore tables, and query databases using natural language.
+<h1 align="center">SQL Chatbot</h1>
 
-## Features
+<p align="center"><em>Talk to your AWS RDS database in plain English — the LLM writes the SQL.</em></p>
 
-- **Dummy Data Generation** - Generate realistic test data with Faker
-- **Table Viewer** - Browse and analyze table contents
-- **AI SQL Chat** - Natural language to SQL using Google Gemini
-- **Manual SQL Tester** - Execute custom queries with CSV export
-- **Multi-Database** - Supports SQL Server, MySQL, and PostgreSQL
-- **Optimized Code** - Clean, efficient, production-ready
+<p align="center">
+  <img alt="status" src="https://img.shields.io/badge/status-MVP%20working-1b9c85">
+  <img alt="python" src="https://img.shields.io/badge/Python-3.8%2B-0d1b2a">
+  <img alt="streamlit" src="https://img.shields.io/badge/Streamlit-1.28-125a4d">
+  <img alt="llm" src="https://img.shields.io/badge/LLM-Google%20Gemini-e9c46a">
+  <img alt="databases" src="https://img.shields.io/badge/DB-SQL%20Server%20%C2%B7%20MySQL%20%C2%B7%20PostgreSQL-1b9c85">
+</p>
 
-## Quick Start
+**SQL Chatbot** is a **Streamlit** web app that turns natural-language questions into runnable SQL against an **AWS RDS** relational database. It uses **Google Gemini** to read your live schema (and optional sample rows) and generate dialect-correct SQL for **SQL Server (T-SQL)**, **MySQL**, or **PostgreSQL**. Beyond AI querying, it also seeds tables with realistic **Faker** dummy data, browses table contents, and runs custom SQL with one-click CSV export — all from a single `main.py`.
 
-### 1. Install Dependencies
+> Stop hand-writing SELECTs. Ask "Top 10 customers by orders" and get executable SQL back, schema-aware, in the right dialect.
+
+---
+
+## ✨ Features
+
+- **AI SQL chat** — ask in plain English; Gemini generates schema-aware SQL you can run inline.
+- **Dialect-aware** — emits correct syntax per engine (`TOP`/square brackets for SQL Server, `LIMIT`/backticks for MySQL, `LIMIT`/double quotes for PostgreSQL).
+- **Multi-database** — connects to SQL Server, MySQL, or PostgreSQL via SQLAlchemy.
+- **Dummy data generator** — type-aware fake data via Faker (ints, floats, strings, dates, bools, UUIDs, JSON), then bulk-insert.
+- **Table viewer** — browse rows with `describe()` statistics.
+- **SQL tester** — run arbitrary SELECT / INSERT / UPDATE / DELETE, with CSV download of results.
+- **Cached connections** — single SQLAlchemy engine and connection per session via `st.cache_resource`.
+
+## 🏗️ Architecture
+
+```
+  You (plain English)
+        │
+        ▼
+┌──────────────────────┐     introspect schema      ┌──────────────────────┐
+│  Streamlit UI        │ ──────────────────────────▶ │  AWS RDS database    │
+│  (main.py, 4 tabs)   │     + optional sample rows  │  SQLSrv / MySQL / PG  │
+└──────────┬───────────┘                             └──────────┬───────────┘
+           │ prompt (schema + dialect rules + Q)               ▲
+           ▼                                                   │ run generated SQL
+┌──────────────────────┐     SQL text                          │
+│  Google Gemini       │ ──────────────────────────────────────┘
+│  (gemini-pro)        │
+└──────────────────────┘
+```
+
+The prompt to Gemini bundles the introspected schema, dialect-specific syntax rules, and (optionally) sample rows, then asks for SQL only — no markdown, no prose. The returned SQL is executed through SQLAlchemy and rendered as a dataframe.
+
+## 🚀 Run it
+
 ```bash
+# 1. Install dependencies
 pip install -r requirements.txt
+
+# 2. Create a .env in the project root (see Config below)
+
+# 3. Launch the app
+streamlit run main.py
 ```
 
-### 2. Configure Environment
-Copy `env_template.txt` to `.env`:
-```bash
-cp env_template.txt .env  # Linux/Mac
-copy env_template.txt .env  # Windows
-```
+Then open `http://localhost:8501`.
 
-Edit `.env`:
+**Prerequisites**
+- Python 3.8+
+- An AWS RDS database (SQL Server, MySQL, or PostgreSQL)
+- A Google Gemini API key — [get one here](https://makersuite.google.com/app/apikey)
+- For SQL Server: [ODBC Driver 17 for SQL Server](https://learn.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server)
+
+## 🔧 Config
+
+Create a `.env` file in the project root:
+
 ```env
-DB_ENGINE=sqlserver
+DB_ENGINE=sqlserver        # sqlserver | mysql | postgresql
 DB_HOST=your-instance.region.rds.amazonaws.com
-DB_PORT=1433
+DB_PORT=1433               # SQL Server 1433 · MySQL 3306 · PostgreSQL 5432
 DB_NAME=database_name
 DB_USERNAME=admin
 DB_PASSWORD=password
 GEMINI_API_KEY=your_api_key
 ```
 
-**Ports:** SQL Server (1433), MySQL (3306), PostgreSQL (5432)
+`DB_PORT` is optional — if omitted, the app defaults to the standard port for the chosen engine.
 
-### 3. Run Application
-```bash
-streamlit run frontend/main.py
-```
+## 📦 Stack
 
-Open browser at `http://localhost:8501`
+| Layer | Tech |
+|-------|------|
+| UI | Streamlit |
+| LLM | Google Gemini (`gemini-pro`) via `google-generativeai` |
+| DB access | SQLAlchemy + `pyodbc` / `pymysql` / `psycopg2` |
+| Data | pandas, Faker |
+| Config | python-dotenv |
 
-## Project Structure
+## 🔒 Security notes
 
-```
-testing/
-├── frontend/
-│   └── main.py           # Optimized Streamlit app (359 lines)
-├── .env                  # Config (create from template)
-├── env_template.txt      # Environment template
-├── requirements.txt      # Dependencies
-└── README.md
-```
-
-## Prerequisites
-
-- Python 3.8+
-- AWS RDS Database (SQL Server/MySQL/PostgreSQL)
-- Google Gemini API Key ([Get here](https://makersuite.google.com/app/apikey))
-- ODBC Driver 17 for SQL Server ([Download](https://learn.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server))
-
-## Dependencies
-
-```
-streamlit==1.28.0
-pyodbc==5.0.1
-pymysql==1.1.0
-psycopg2-binary==2.9.9
-sqlalchemy==2.0.23
-pandas==2.1.1
-python-dotenv==1.0.0
-faker==19.13.0
-google-generativeai==0.3.1
-```
-
-## Usage
-
-1. **Dummy Data Tab** - Select table, set rows, generate & insert data
-2. **Table Viewer Tab** - Load and view table data with statistics
-3. **AI SQL Tab** - Ask questions, get AI-generated SQL, execute
-4. **SQL Tester Tab** - Write custom SQL, execute, download results
-
-## Code Optimization
-
-The codebase is highly optimized:
-- **37% fewer lines** - Concise, readable code
-- **Dictionary mappings** - No repetitive if/elif chains
-- **Constants** - Reusable type definitions at top
-- **List comprehensions** - Efficient data generation
-- **Cached connections** - Single engine instance
-- **Minimal dependencies** - Only essential packages
-
-## Troubleshooting
-
-**Connection Failed**
-- Check AWS Security Group allows your IP on database port
-- Verify RDS endpoint and credentials in `.env`
-- Ensure RDS instance is publicly accessible
-
-**ODBC Driver Not Found** (SQL Server only)
-- Install ODBC Driver 17 for SQL Server from Microsoft
-
-**API Key Error**
-- Verify `GEMINI_API_KEY` is set correctly in `.env`
-- Test API key at [Google AI Studio](https://makersuite.google.com/app/apikey)
-
-**Import Errors**
-- Ensure virtual environment is activated
-- Run `pip install -r requirements.txt`
-
-## Security
-
-- Never commit `.env` to version control
-- Use strong passwords for database
-- Restrict AWS Security Groups by IP
-- Enable SSL/TLS for production
-- Consider AWS Secrets Manager for credentials
-- Regularly rotate API keys
-
-## Performance Tips
-
-- Use row limits when viewing large tables
-- Disable schema/samples in AI for faster queries
-- Index frequently queried columns
-- Use appropriate RDS instance size
-- Monitor AWS CloudWatch metrics
-
-## License
-
-Open source - Free for personal and commercial use
-
----
-
-**Built with Streamlit, AWS RDS & Google Gemini**
+- Never commit your `.env` — it holds DB credentials and your API key.
+- Restrict your AWS Security Group to known IPs and enable SSL/TLS for production.
+- The SQL Tester and AI-generated SQL can modify data; review queries before executing against production.
